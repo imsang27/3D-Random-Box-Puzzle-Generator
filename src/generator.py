@@ -92,7 +92,8 @@ def _random_cut(
         k2 = b2.size_key()
 
         # 합동 조각 중복 금지
-        if k1 in shape_keys or k2 in shape_keys:
+        # (정확히 반으로 자르면 두 조각이 서로 합동이므로 k1 == k2도 확인한다)
+        if k1 == k2 or k1 in shape_keys or k2 in shape_keys:
             continue
 
         shape_keys.add(k1)
@@ -152,6 +153,11 @@ def check_volume(pieces: List[Box], W: int, H: int, D: int) -> tuple[bool, int, 
 
 if __name__ == "__main__":
     # 간단한 테스트 실행용
+    import sys
+    from pathlib import Path
+
+    # config.py는 한 단계 위 폴더에 있다
+    sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
     from config import W, H, D, target_count, min_size, axis_weights
 
     pieces = generate_pieces(W, H, D, target_count, min_size, axis_weights=axis_weights)
