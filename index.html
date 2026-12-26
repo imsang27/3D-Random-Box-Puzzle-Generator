@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>3D 상자 퍼즐 만들기</title>
+<meta name="description" content="상자 하나를 무작위로 잘라 직육면체 퍼즐 조각을 만드는 3차원 데모">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231d5557'/%3E%3Cpath d='M6 7h9v18H6z' fill='%23f0c46b'/%3E%3Cpath d='M17 7h9v8h-9z' fill='%23ef7d5b'/%3E%3Cpath d='M17 17h9v8h-9z' fill='%23f3ead7'/%3E%3C/svg%3E">
+<style>
+:root{--bg:#1d5557;--deep:#143f41;--line:#ffffff24;--ink:#f6f3ea;--mute:#b4cfcb;--hot:#f4c667;--warn:#ff9d7c;color-scheme:dark;font:15px/1.5 Pretendard,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+html,body{margin:0;height:100%}body{background:var(--bg);color:var(--ink);word-break:keep-all;display:grid;grid-template-columns:minmax(0,1fr) 340px}
+.stage{position:relative;overflow:hidden}
+canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}canvas:active{cursor:grabbing}
+.head{position:absolute;left:24px;top:20px;right:24px;pointer-events:none}
+h1{margin:0;font-size:clamp(24px,3vw,36px);line-height:1.1;letter-spacing:-.03em;font-weight:800}
+.head p{margin:8px 0 0;max-width:30em;color:var(--mute)}
+.pick{position:absolute;left:24px;bottom:112px;background:#0d2f31e6;border-radius:10px;padding:10px 14px;pointer-events:none}.pick b{font-size:18px;display:block}
+.bar{position:absolute;left:0;right:0;bottom:0;padding:12px 24px 16px;background:#143f41ee;display:grid;grid-template-columns:auto 1fr 1fr;gap:20px;align-items:center}
+aside{background:var(--deep);overflow-y:auto;padding:20px 22px 28px;scrollbar-width:thin;scrollbar-color:#ffffff40 transparent}
+h2{font-size:15px;margin:22px 0 8px}h2:first-child{margin-top:0}
+label.f{display:block;margin:8px 0}label.f>span{display:flex;justify-content:space-between;gap:8px}output{font-variant-numeric:tabular-nums;font-weight:700}
+input[type=range]{width:100%;height:26px;margin:0;accent-color:var(--hot);cursor:pointer}
+input[type=number]{font:inherit;font-size:16px;width:100%;color:var(--ink);background:#0d2f31;border:1px solid var(--line);border-radius:8px;padding:8px 10px;min-height:44px}
+button{font:inherit;font-weight:700;color:var(--ink);background:#ffffff1c;border:0;border-radius:8px;min-height:44px;padding:8px 14px;cursor:pointer;white-space:nowrap}button:hover{background:#ffffff30}
+button.main{background:var(--hot);color:#2b1d02}button.main:hover{background:#ffd98d}
+:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.row{display:flex;gap:8px}.row>input{flex:1}
+.three{display:grid;grid-template-columns:repeat(3,1fr);gap:0 14px}
+.chk{display:flex;gap:10px;align-items:center;min-height:40px;cursor:pointer}.chk input{width:20px;height:20px;margin:0;accent-color:var(--hot);flex:none}
+.note{color:var(--mute);font-size:13.5px;margin:4px 0 0}
+.res{font-size:19px;font-weight:800;line-height:1.35;margin:0}.res em{font-style:normal;color:var(--warn)}
+ul{list-style:none;margin:10px 0 0;padding:0}
+li button{width:100%;display:grid;grid-template-columns:22px 1fr auto;gap:10px;align-items:center;text-align:left;font-weight:500;background:none;min-height:38px;padding:4px 8px;font-variant-numeric:tabular-nums}
+li i{width:20px;height:20px;border-radius:5px;background:var(--c);box-shadow:inset 0 -5px #0002}li small{color:var(--mute);font-size:13.5px}li .tw{color:var(--warn);font-weight:700}
+li button[aria-pressed=true]{background:#ffffff2c}
+footer{margin-top:24px;color:var(--mute);font-size:13.5px}a{color:var(--hot)}
+.fail{position:absolute;inset:0;display:grid;place-items:center;padding:30px;text-align:center}
+@media(max-width:860px){html,body{height:auto}body{display:block}.stage{height:min(82vh,680px)}.bar{grid-template-columns:auto 1fr;gap:4px 16px;padding:10px 16px}.bar label:last-child{grid-column:1/-1}.head{left:16px;top:16px;right:16px}.pick{left:16px;bottom:140px}aside{overflow:visible;padding:22px 16px 32px}}
+</style>
+</head>
+<body>
+<section class="stage" aria-label="3차원 보기">
+  <canvas id="gl" tabindex="0" aria-label="퍼즐 조각 3차원 보기. 끌어서 돌리고 휠로 확대합니다. 방향키로도 돌릴 수 있습니다."></canvas>
+  <div class="head"><h1>3D 상자 퍼즐 만들기</h1><p>상자 하나를 무작위로 계속 잘라 퍼즐 조각을 만듭니다. 끌어서 돌리고, 조각을 눌러 보세요.</p></div>
+  <div class="pick" id="pick" role="status" hidden></div>
+  <div class="bar">
+    <button id="play" class="main">자르는 과정 보기</button>
+    <label class="f"><span>자른 횟수 <output id="stepO"></output></span><input id="step" type="range" min="0" value="0"></label>
+    <label class="f"><span>조각 벌리기 <output id="gapO"></output></span><input id="gap" type="range" min="0" max="100" value="45"></label>
+  </div>
+</section>
+<aside>
+  <h2>결과</h2>
+  <p class="res" id="res" role="status"></p>
+  <p class="note" id="vol"></p>
+  <label class="chk"><input type="checkbox" id="twin"><span>같은 모양 조각만 색칠하기</span></label>
+  <h2>상자와 조각</h2>
+  <label class="f" for="seed"><span>시드</span></label>
+  <div class="row"><input id="seed" type="number" min="0" max="999999999" step="1"><button id="new" class="main">새로 자르기</button></div>
+  <p class="note">시드와 설정이 같으면 같은 퍼즐이 나옵니다.</p>
+  <div class="three">
+    <label class="f"><span>가로 <output></output></span><input id="W" type="range" min="2" max="16"></label>
+    <label class="f"><span>세로 <output></output></span><input id="H" type="range" min="2" max="16"></label>
+    <label class="f"><span>높이 <output></output></span><input id="D" type="range" min="2" max="16"></label>
+  </div>
+  <label class="f"><span>목표 조각 수 <output></output></span><input id="target" type="range" min="2" max="60"></label>
+  <label class="f"><span>가장 짧은 변 <output></output></span><input id="min" type="range" min="1" max="4"></label>
+  <h2>어느 방향으로 자주 자를까</h2>
+  <div class="three">
+    <label class="f"><span>가로 <output></output></span><input id="wx" type="range" min="0" max="3" step="0.1"></label>
+    <label class="f"><span>세로 <output></output></span><input id="wy" type="range" min="0" max="3" step="0.1"></label>
+    <label class="f"><span>높이 <output></output></span><input id="wz" type="range" min="0" max="3" step="0.1"></label>
+  </div>
+  <p class="note">0이면 그 방향으로는 자르지 않습니다. 셋 다 0이면 고르게 자릅니다.</p>
+  <label class="chk"><input type="checkbox" id="noTwin"><span>같은 모양 완전히 막기</span></label>
+  <p class="note">원본 코드는 이미 나온 모양과는 비교하지만, 정확히 반으로 잘라 생긴 두 조각끼리는 비교하지 않습니다. 켜면 이 검사를 더합니다.</p>
+  <h2>조각 목록</h2>
+  <ul id="list"></ul>
+  <footer>계산은 원본 파이썬 코드를 그대로 옮긴 것이라, 같은 시드면 원본과 같은 조각이 나옵니다. <a href="https://github.com/imsang27/3D-Random-Box-Puzzle-Generator">소스 코드 보기</a></footer>
+</aside>
+<script>
+/* 파이썬 random 모듈과 같은 난수(MT19937). 같은 시드면 원본 파이썬 코드와 같은 값이 나온다. */
+class PyRandom{
+  constructor(seed){
+    let v=BigInt(seed);if(v<0n)v=-v;
+    const key=[];do{key.push(Number(v&0xffffffffn));v>>=32n}while(v>0n);
+    const m=this.m=new Uint32Array(624);m[0]=19650218;
+    for(let i=1;i<624;i++)m[i]=Math.imul(1812433253,m[i-1]^(m[i-1]>>>30))+i;
+    let i=1,j=0;
+    for(let k=Math.max(624,key.length);k;k--){
+      m[i]=(m[i]^Math.imul(m[i-1]^(m[i-1]>>>30),1664525))+key[j]+j;
+      if(++i>623){m[0]=m[623];i=1}if(++j>=key.length)j=0}
+    for(let k=623;k;k--){m[i]=(m[i]^Math.imul(m[i-1]^(m[i-1]>>>30),1566083941))-i;if(++i>623){m[0]=m[623];i=1}}
+    m[0]=0x80000000;this.i=624}
+  u32(){
+    const m=this.m;
+    if(this.i>623){for(let k=0;k<624;k++){const y=(m[k]&0x80000000)|(m[(k+1)%624]&0x7fffffff);m[k]=m[(k+397)%624]^(y>>>1)^(y&1?0x9908b0df:0)}this.i=0}
+    let y=m[this.i++];y^=y>>>11;y^=(y<<7)&0x9d2c5680;y^=(y<<15)&0xefc60000;y^=y>>>18;return y>>>0}
+  random(){const a=this.u32()>>>5,b=this.u32()>>>6;return(a*67108864+b)/9007199254740992}
+  below(n){const k=32-Math.clz32(n);let r;do r=this.u32()>>>(32-k);while(r>=n);return r}
+  randint(a,b){return a+this.below(b-a+1)}
+  choice(s){return s[this.below(s.length)]}
+  shuffle(a){for(let i=a.length-1;i>0;i--){const j=this.below(i+1);[a[i],a[j]]=[a[j],a[i]]}}
+  weighted(w){let t=0;const c=w.map(x=>t+=x),r=this.random()*t;let i=0;while(i<w.length-1&&r>=c[i])i++;return i}
+}
+/* generator.py를 옮긴 것. noTwin을 켜면 원본에 없는 검사(잘린 두 조각이 서로 같은지)를 더한다. */
+const sizeKey=b=>[b.w,b.h,b.d].sort((p,q)=>p-q).join('×');
+function generatePieces(o){
+  const R=new PyRandom(o.seed),m=o.min;let w=o.weights.map(v=>Math.max(v,0));if(!w.some(v=>v))w=[1,1,1];
+  const P=[{x:0,y:0,z:0,w:o.W,h:o.H,d:o.D}],keys=new Set([sizeKey(P[0])]),steps=[];
+  const cutOnce=b=>{
+    for(let t=0;t<20;t++){
+      const ax=R.weighted(w),pos='xyz'[ax],len='whd'[ax];
+      if(!(b[len]>2*m))continue;
+      const c=R.randint(m,b[len]-m),b1={...b,[len]:c},b2={...b,[pos]:b[pos]+c,[len]:b[len]-c},k1=sizeKey(b1),k2=sizeKey(b2);
+      if(keys.has(k1)||keys.has(k2)||(o.noTwin&&k1===k2))continue;
+      keys.add(k1);keys.add(k2);return[b1,b2]}
+    return null};
+  for(let a=0;P.length<o.target&&a<5000;a++){
+    const i=R.below(P.length),r=cutOnce(P[i]);if(!r)continue;
+    P[i]=r[0];P.push(r[1]);steps.push({i,b1:r[0],b2:r[1]})}
+  return{pieces:P,steps}}
+</script>
+<script>
+{
+const $=i=>document.getElementById(i),PAL=['#efc46c','#e9785a','#f4ead5','#7fb7be','#b9774a','#d9a05b','#9cc28a','#c9573f','#dcd0f0','#f2a7a0','#6d95c4','#a9683f'];
+const rgb=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)/255);
+const DEF={seed:7,W:10,H:8,D:6,target:24,min:1,wx:1,wy:2,wz:.3,noTwin:0};
+const S={...DEF};
+for(const[k,v]of new URLSearchParams(location.hash.slice(1)))if(k in DEF&&v!==''&&isFinite(v))S[k]=+v;
+const NUM=['W','H','D','target','min','wx','wy','wz'];
+for(const k of NUM){const e=$(k);e.value=S[k];S[k]=+e.value}
+S.seed=Math.min(999999999,Math.max(0,Math.floor(S.seed)));S.noTwin=S.noTwin?1:0;
+let run,step=0,sel=-1,view=[],playing=0,dirty=true;
+const reduce=matchMedia('(prefers-reduced-motion:reduce)').matches;
+
+function piecesAt(n){const p=[{x:0,y:0,z:0,w:S.W,h:S.H,d:S.D}];for(let k=0;k<n;k++){const s=run.steps[k];p[s.i]=s.b1;p.push(s.b2)}return p}
+function make(){
+  stop();run=generatePieces({seed:S.seed,W:S.W,H:S.H,D:S.D,target:S.target,min:S.min,weights:[S.wx,S.wy,S.wz],noTwin:!!S.noTwin});
+  step=run.steps.length;$('step').max=step;sel=-1;view=[];show();
+  const h=new URLSearchParams();for(const k in DEF)if(S[k]!==DEF[k])h.set(k,S[k]);
+  try{history.replaceState(null,'',h.size?'#'+h:location.pathname+location.search)}catch(e){}
+}
+let cur=[],twins=new Map();
+function show(){
+  cur=piecesAt(step);twins=new Map();
+  cur.forEach((b,i)=>{const k=sizeKey(b);twins.has(k)?twins.get(k).push(i):twins.set(k,[i])});
+  const groups=[...twins.values()].filter(g=>g.length>1),extra=groups.reduce((s,g)=>s+g.length,0),total=cur.reduce((s,b)=>s+b.w*b.h*b.d,0),box=S.W*S.H*S.D,done=step===run.steps.length;
+  $('step').value=step;$('stepO').textContent=step+' / '+run.steps.length;
+  let t='조각 '+cur.length+'개';if(done&&cur.length<S.target)t+=', 목표 '+S.target+'개까지는 못 잘랐습니다';
+  $('res').textContent=t+'. ';const e=document.createElement(extra?'em':'span');e.textContent=extra?'같은 모양이 '+groups.length+'종류, '+extra+'조각 있습니다.':'모두 모양이 다릅니다.';$('res').append(e);
+  $('vol').textContent='조각 부피의 합 '+total+' = 상자 부피 '+box;
+  const ul=$('list');ul.textContent='';
+  cur.map((b,i)=>[b,i]).sort((a,b)=>b[0].w*b[0].h*b[0].d-a[0].w*a[0].h*a[0].d||(sizeKey(a[0])<sizeKey(b[0])?-1:1)).forEach(([b,i])=>{
+    const li=document.createElement('li'),bt=document.createElement('button'),c=document.createElement('i'),n=document.createElement('span'),v=document.createElement('small');
+    c.style.setProperty('--c',PAL[i%PAL.length]);n.textContent=b.w+' × '+b.h+' × '+b.d;v.textContent='부피 '+b.w*b.h*b.d;
+    if(twins.get(sizeKey(b)).length>1){v.textContent='같은 모양';v.className='tw'}
+    bt.dataset.i=i;bt.append(c,n,v);bt.onclick=()=>choose(sel===i?-1:i);li.append(bt);ul.append(li)});
+  choose(sel<cur.length?sel:-1);aim()}
+function choose(i){sel=i;const p=$('pick');p.hidden=i<0;
+  if(i>=0){const b=cur[i],n=twins.get(sizeKey(b)).length;p.textContent='';const s=document.createElement('b');s.textContent=b.w+' × '+b.h+' × '+b.d;p.append(s,'위치 ('+b.x+', '+b.y+', '+b.z+')'+(n>1?', 같은 모양 '+n+'개':''))}
+  document.querySelectorAll('#list button').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.i===i));dirty=true}
+function aim(){
+  const g=$('gap').value/100*1.1;$('gapO').textContent=$('gap').value+'%';
+  const goal=cur.map(b=>{const c=[b.x+b.w/2-S.W/2,b.y+b.h/2-S.H/2,b.z+b.d/2];return{p:[c[0]*(1+g),c[1]*(1+g),c[2]*(1+g)],s:[b.w,b.h,b.d]}});
+  view.length=Math.min(view.length,goal.length);
+  goal.forEach((t,i)=>{if(!view[i])view[i]={p:[...t.p],s:[...t.s]};view[i].t=t});
+  if(reduce)view.forEach(v=>{v.p=[...v.t.p];v.s=[...v.t.s]});dirty=true}
+function stop(){clearInterval(playing);playing=0;$('play').textContent='자르는 과정 보기'}
+$('play').onclick=()=>{if(playing)return stop();if(step>=run.steps.length)step=0;show();$('play').textContent='멈추기';
+  playing=setInterval(()=>{if(step>=run.steps.length)return stop();const s=run.steps[step++];view[s.i]&&(view[cur.length]={p:[...view[s.i].p],s:[...view[s.i].s]});show();if(step>=run.steps.length)stop()},Math.max(170,700-run.steps.length*18))};
+$('step').oninput=e=>{stop();step=+e.target.value;show()};$('gap').oninput=aim;$('twin').onchange=()=>dirty=true;
+const lab=k=>$(k).closest('label').querySelector('output').textContent=S[k];
+for(const k of NUM){lab(k);$(k).oninput=e=>{S[k]=+e.target.value;lab(k);make();fit()}}
+$('noTwin').checked=!!S.noTwin;$('noTwin').onchange=e=>{S.noTwin=e.target.checked?1:0;make()};
+$('seed').value=S.seed;$('seed').onchange=e=>{S.seed=Math.min(999999999,Math.max(0,Math.floor(+e.target.value||0)));e.target.value=S.seed;make()};
+$('new').onclick=()=>{S.seed=Math.floor(Math.random()*1e6);$('seed').value=S.seed;make()};
+
+/* 3차원 그리기 */
+const cv=$('gl'),gl=cv.getContext('webgl2',{antialias:true});
+let az=-.95,el=.5,dist=30,want=30;
+const mul=(a,b)=>{const o=new Float32Array(16);for(let c=0;c<4;c++)for(let r=0;r<4;r++)for(let k=0;k<4;k++)o[c*4+r]+=a[k*4+r]*b[c*4+k];return o};
+const sub=(a,b)=>a.map((v,i)=>v-b[i]),dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],norm=a=>{const l=Math.hypot(...a);return a.map(v=>v/l)};
+const look=(e,t)=>{const z=norm(sub(e,t)),x=norm(cross([0,0,1],z)),y=cross(z,x);return new Float32Array([x[0],y[0],z[0],0,x[1],y[1],z[1],0,x[2],y[2],z[2],0,-dot(x,e),-dot(y,e),-dot(z,e),1])};
+const persp=(f,a,n,r)=>{const t=1/Math.tan(f/2);return new Float32Array([t/a,0,0,0,0,t,0,0,0,0,(r+n)/(n-r),-1,0,0,2*r*n/(n-r),0])};
+const ortho=(s,n,f)=>new Float32Array([1/s,0,0,0,0,1/s,0,0,0,0,-2/(f-n),0,0,0,-(f+n)/(f-n),1]);
+const span=()=>Math.hypot(S.W,S.H,S.D)*(1+$('gap').value/100*1.1);
+function fit(){const a=cv.clientWidth/Math.max(1,cv.clientHeight);want=Math.hypot(S.W,S.H,S.D)*2.55*Math.max(1,1.15/a)+3;dirty=true}
+const L=norm([-.45,-.6,1.1]);
+if(!gl){const d=document.createElement('div');d.className='fail';d.textContent='이 브라우저에서는 3차원 화면을 그릴 수 없습니다. 조각 목록은 그대로 볼 수 있습니다.';cv.replaceWith(d)}
+else{
+const prog=(v,f)=>{const p=gl.createProgram();for(const[t,s]of[[gl.VERTEX_SHADER,v],[gl.FRAGMENT_SHADER,f]]){const h=gl.createShader(t);gl.shaderSource(h,'#version 300 es\nprecision highp float;\n'+s);gl.compileShader(h);if(!gl.getShaderParameter(h,gl.COMPILE_STATUS))console.error(gl.getShaderInfoLog(h));gl.attachShader(p,h)}gl.linkProgram(p);return p};
+const VS='layout(location=0)in vec3 a;layout(location=1)in vec3 n;layout(location=2)in vec3 ip;layout(location=3)in vec3 is;layout(location=4)in vec4 ic;uniform mat4 M,LM;out vec3 vl,vn,vs,vw;out vec4 vc,vk;void main(){vs=is;vl=a*is;vn=n;vc=ic;vw=vl+ip;vk=LM*vec4(vw,1);gl_Position=M*vec4(vw,1);}';
+const main=prog(VS,`in vec3 vl,vn,vs,vw;in vec4 vc,vk;uniform vec3 E,Ld;uniform highp sampler2DShadow sh;uniform float flr;out vec4 o;
+float h(vec2 p){return fract(sin(dot(p,vec2(41.3,289.1)))*43758.5);}
+float ns(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
+float shade(vec3 n){vec3 q=vk.xyz/vk.w*.5+.5;q.z-=.0016;float s=0.;for(int x=-1;x<=1;x++)for(int y=-1;y<=1;y++)s+=texture(sh,vec3(q.xy+vec2(x,y)/1400.,q.z));return s/9.*step(0.,dot(n,Ld));}
+void main(){vec3 n=normalize(vn);
+ if(flr>.5){float s=shade(n);float d=length(vw.xy)/flr;vec3 c=mix(vec3(.165,.42,.425),vec3(.1137,.3333,.3412),smoothstep(.1,1.,d));o=vec4(c*mix(.62,1.,s),1);return;}
+ vec3 half_=vs*.5,q=half_-abs(vl)+abs(vn)*9.;float e=min(q.x,min(q.y,q.z));
+ vec3 b=(1.-smoothstep(0.,.13,q))*sign(vl)*(1.-abs(vn));n=normalize(n+b*.75);
+ int ax=vs.x>=vs.y&&vs.x>=vs.z?0:vs.y>=vs.z?1:2;vec3 g=vl+vs*3.7;vec2 uv=ax==0?vec2(g.x,g.y+g.z):ax==1?vec2(g.y,g.x+g.z):vec2(g.z,g.x+g.y);
+ float gr=ns(vec2(uv.x*.55,uv.y*7.))*.6+ns(vec2(uv.x*1.6,uv.y*19.))*.4;
+ vec3 c=pow(vc.rgb,vec3(2.2))*(.86+.24*gr);
+ float df=max(dot(n,Ld),0.)*shade(normalize(vn));vec3 V=normalize(E-vw),H=normalize(V+Ld);
+ vec3 r=c*(vec3(.34,.42,.44)*(.75+.45*n.z)+vec3(1.12,1.02,.88)*df)+vec3(.16)*pow(max(dot(n,H),0.),38.)*df;
+ r*=mix(.55,1.,smoothstep(0.,.035,e));r+=vc.a*vec3(.16,.13,.05);if(vc.a>.5)r=mix(vec3(1.),r,smoothstep(.05,.075,e));
+ o=vec4(pow(r,vec3(1./2.2)),1);}`);
+const deep=prog(VS,'void main(){}');
+const V=[];for(let ax=0;ax<3;ax++)for(const s of[-1,1]){const u=(ax+1)%3,v=(ax+2)%3;for(const[p,q]of s>0?[[-1,-1],[1,-1],[1,1],[-1,-1],[1,1],[-1,1]]:[[-1,-1],[1,1],[1,-1],[-1,-1],[-1,1],[1,1]]){const a=[0,0,0],n=[0,0,0];a[ax]=s*.5;a[u]=p*.5;a[v]=q*.5;n[ax]=s;V.push(...a,...n)}}
+const vao=gl.createVertexArray();gl.bindVertexArray(vao);gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(V),gl.STATIC_DRAW);
+for(const i of[0,1]){gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,3,gl.FLOAT,false,24,i*12)}
+const ib=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,ib);
+[[2,3,0],[3,3,12],[4,4,24]].forEach(([l,n,o])=>{gl.enableVertexAttribArray(l);gl.vertexAttribPointer(l,n,gl.FLOAT,false,40,o);gl.vertexAttribDivisor(l,1)});
+const SM=2048,tx=gl.createTexture(),fb=gl.createFramebuffer();gl.bindTexture(gl.TEXTURE_2D,tx);gl.texStorage2D(gl.TEXTURE_2D,1,gl.DEPTH_COMPONENT24,SM,SM);
+for(const[k,v]of[[gl.TEXTURE_COMPARE_MODE,gl.COMPARE_REF_TO_TEXTURE],[gl.TEXTURE_COMPARE_FUNC,gl.LEQUAL],[gl.TEXTURE_MIN_FILTER,gl.LINEAR],[gl.TEXTURE_MAG_FILTER,gl.LINEAR],[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE]])gl.texParameteri(gl.TEXTURE_2D,k,v);
+gl.bindFramebuffer(gl.FRAMEBUFFER,fb);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.TEXTURE_2D,tx,0);gl.drawBuffers([gl.NONE]);gl.bindFramebuffer(gl.FRAMEBUFFER,null);
+gl.enable(gl.DEPTH_TEST);gl.enable(gl.CULL_FACE);
+const U=(p,n)=>gl.getUniformLocation(p,n);
+let cam;
+const centerZ=()=>S.D*(1+$('gap').value/100*1.1)/2;
+function draw(){
+  const r=Math.min(2,devicePixelRatio||1),w=Math.round(cv.clientWidth*r),h=Math.round(cv.clientHeight*r);if(!w||!h)return;if(cv.width!==w||cv.height!==h){cv.width=w;cv.height=h}
+  const T=[0,0,centerZ()-.06*dist*.5],E=[T[0]+dist*Math.cos(el)*Math.cos(az),T[1]+dist*Math.cos(el)*Math.sin(az),T[2]+dist*Math.sin(el)];
+  const M=mul(persp(.62,w/h,.5,400),look(E,T)),R=span()*.95+2,c=[0,0,centerZ()],LM=mul(ortho(R,.1,R*6),look(c.map((v,i)=>v+L[i]*R*3),c));cam={E,M};
+  const only=$('twin').checked,d=new Float32Array((view.length+1)*10);
+  d.set([0,0,-.5,900,900,1,0,0,0,0]);
+  view.forEach((v,i)=>{let k=rgb(PAL[i%PAL.length]);const g=cur[i]&&twins.get(sizeKey(cur[i]));if(only)k=g&&g.length>1?rgb(PAL[(g[0]*5+1)%PAL.length]):[.42,.52,.52];d.set([...v.p,...v.s.map(x=>x-.03),...k,i===sel?1:0],(i+1)*10)});
+  gl.bindBuffer(gl.ARRAY_BUFFER,ib);gl.bufferData(gl.ARRAY_BUFFER,d,gl.DYNAMIC_DRAW);
+  gl.bindFramebuffer(gl.FRAMEBUFFER,fb);gl.viewport(0,0,SM,SM);gl.clear(gl.DEPTH_BUFFER_BIT);gl.useProgram(deep);gl.uniformMatrix4fv(U(deep,'M'),false,LM);gl.uniformMatrix4fv(U(deep,'LM'),false,LM);off(1);gl.drawArraysInstanced(gl.TRIANGLES,0,36,view.length);
+  gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.viewport(0,0,w,h);gl.clearColor(.1137,.3333,.3412,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+  gl.useProgram(main);gl.uniformMatrix4fv(U(main,'M'),false,M);gl.uniformMatrix4fv(U(main,'LM'),false,LM);gl.uniform3fv(U(main,'E'),E);gl.uniform3fv(U(main,'Ld'),L);
+  gl.uniform1f(U(main,'flr'),0);gl.drawArraysInstanced(gl.TRIANGLES,0,36,view.length);off(0);gl.uniform1f(U(main,'flr'),R*2.4);gl.drawArraysInstanced(gl.TRIANGLES,0,36,1)}
+function off(n){[[2,3,0],[3,3,12],[4,4,24]].forEach(([l,k,o])=>gl.vertexAttribPointer(l,k,gl.FLOAT,false,40,n*40+o))}
+let last=0;
+function tick(t){const q=Math.min(.05,(t-last)/1000||.016),f=1-Math.exp(-q*9);last=t;
+  for(const v of view){for(const k of['p','s'])for(let i=0;i<3;i++){const e=v.t[k][i]-v[k][i];if(Math.abs(e)>.002){v[k][i]+=e*f;dirty=true}else v[k][i]=v.t[k][i]}}
+  if(Math.abs(want-dist)>.01){dist+=(want-dist)*(reduce?1:f);dirty=true}
+  if(dirty){dirty=false;draw()}requestAnimationFrame(tick)}
+const pt=new Map();let moved=0,pinch=0;
+cv.onpointerdown=e=>{cv.setPointerCapture(e.pointerId);pt.set(e.pointerId,[e.clientX,e.clientY]);if(pt.size===1)moved=0;pinch=0};
+cv.onpointermove=e=>{const p=pt.get(e.pointerId);if(!p)return;const dx=e.clientX-p[0],dy=e.clientY-p[1];pt.set(e.pointerId,[e.clientX,e.clientY]);moved+=Math.abs(dx)+Math.abs(dy);
+  if(pt.size>1){const[a,b]=[...pt.values()],l=Math.hypot(a[0]-b[0],a[1]-b[1]);if(pinch)zoom(pinch/l);pinch=l;return}
+  az-=dx*.007;el=Math.min(1.5,Math.max(.06,el+dy*.006));dirty=true};
+cv.onpointerup=e=>{const one=pt.size===1;pt.delete(e.pointerId);pinch=0;if(one&&moved<6)hit(e)};cv.onpointercancel=e=>pt.delete(e.pointerId);
+const zoom=k=>{want=Math.min(150,Math.max(6,want*k));dirty=true};
+cv.addEventListener('wheel',e=>{e.preventDefault();zoom(Math.exp(e.deltaY*.001))},{passive:false});
+cv.onkeydown=e=>{const k={ArrowLeft:[.1,0],ArrowRight:[-.1,0],ArrowUp:[0,.08],ArrowDown:[0,-.08]}[e.key];if(k){az+=k[0];el=Math.min(1.5,Math.max(.06,el+k[1]));dirty=true;e.preventDefault()}else if(e.key==='+'||e.key==='=')zoom(.9);else if(e.key==='-')zoom(1.1);else if(e.key==='Escape')choose(-1)};
+function hit(e){const r=cv.getBoundingClientRect(),nx=(e.clientX-r.left)/r.width*2-1,ny=1-(e.clientY-r.top)/r.height*2,m=cam.M,a=[0,1,2].map(i=>m[i*4]-nx*m[i*4+3]),b=[0,1,2].map(i=>m[i*4+1]-ny*m[i*4+3]);
+  let d=cross(a,b);if(m[3]*d[0]+m[7]*d[1]+m[11]*d[2]<0)d=d.map(v=>-v);let best=1e9,id=-1;
+  view.forEach((v,i)=>{let lo=0,hi=1e9;for(let k=0;k<3;k++){const p=(v.p[k]-v.s[k]/2-cam.E[k])/d[k],q=(v.p[k]+v.s[k]/2-cam.E[k])/d[k];lo=Math.max(lo,Math.min(p,q));hi=Math.min(hi,Math.max(p,q))}if(lo<hi&&lo<best){best=lo;id=i}});choose(id===sel?-1:id)}
+new ResizeObserver(fit).observe(cv);requestAnimationFrame(tick);
+}
+make();fit();dist=want;
+}
+</script>
+</body>
+</html>
